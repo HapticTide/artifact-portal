@@ -4,6 +4,9 @@
 # 构建清理脚本
 # 清理当前上传目录结构中的旧 IPA/APK 文件。
 #
+# 过期规则删不到每个平台最新的 MIN_KEEP_LATEST 个包（默认 5）。
+# 分支数量上限仍然生效，只对保留天数让路，避免长假后整站被清空。
+#
 # 支持目录：
 #   builds/ios/<branch>/<env>/<version>/*.ipa  （env: pre / production）
 #   builds/ios/<branch>/<version>/*.ipa        （旧结构兼容）
@@ -45,6 +48,9 @@ MAX_PER_BRANCH="${MAX_PER_BRANCH:-${MAX_BUILDS:-$(read_env_value MAX_BUILDS)}}"
 MAX_PER_BRANCH="${MAX_PER_BRANCH:-50}"
 MAX_AGE_DAYS="${MAX_AGE_DAYS:-$(read_env_value MAX_AGE_DAYS)}"
 MAX_AGE_DAYS="${MAX_AGE_DAYS:-30}"
+# 每个平台（iOS / Android）按修改时间保留的最新包数，这些包不受 MAX_AGE_DAYS 删除。
+MIN_KEEP_LATEST="${MIN_KEEP_LATEST:-$(read_env_value MIN_KEEP_LATEST)}"
+MIN_KEEP_LATEST="${MIN_KEEP_LATEST:-5}"
 DRY_RUN="${DRY_RUN:-true}"
 
 # 记录本轮"计划删除"的 APK 路径（每行一个）。
@@ -52,7 +58,9 @@ DRY_RUN="${DRY_RUN:-true}"
 # 真实运行时 APK 已被删除，靠文件是否存在即可判断；
 # DRY_RUN 时 APK 仍在磁盘上，必须借助此集合才能预告随之删除的 mapping。
 PLANNED_APK_DELETIONS="$(mktemp)"
-trap 'rm -f "$PLANNED_APK_DELETIONS"' EXIT
+# 本轮不受保留天数影响的包（每行一个绝对路径）。
+PROTECTED_LATEST="$(mktemp)"
+trap 'rm -f "$PLANNED_APK_DELETIONS" "$PROTECTED_LATEST"' EXIT
 
 if [ "${NO_COLOR:-false}" = "true" ]; then
     GREEN=''
@@ -86,6 +94,31 @@ file_mtime() {
     else
         stat -f '%m' "$file"
     fi
+}
+
+# 平台保底名单：iOS 取最新 N 个 ipa，Android 取最新 N 个 apk。按分支清理时仍认这份全局名单。
+collect_latest_protected() {
+    local platform_dir="$1"
+    local pattern="$2"
+
+    if [ "$MIN_KEEP_LATEST" -eq 0 ] || [ ! -d "$platform_dir" ]; then
+        return 0
+    fi
+
+    find "$platform_dir" -type f -name "$pattern" -print0 |
+        while IFS= read -r -d '' file; do
+            printf '%s\t%s\n' "$(file_mtime "$file")" "$file"
+        done |
+        sort -rn |
+        awk -F '\t' -v n="$MIN_KEEP_LATEST" 'NR<=n && $2 != "" { print $2 }' \
+        >> "$PROTECTED_LATEST"
+}
+
+is_latest_protected() {
+    local file="$1"
+
+    [ -s "$PROTECTED_LATEST" ] || return 1
+    grep -qxF -- "$file" "$PROTECTED_LATEST"
 }
 
 delete_file() {
@@ -129,6 +162,10 @@ cleanup_ranked_files() {
         local age_days=$(( (now - mtime) / 86400 ))
 
         if [ "$age_days" -gt "$MAX_AGE_DAYS" ]; then
+            if is_latest_protected "$file"; then
+                log_info "kept (latest ${MIN_KEEP_LATEST} on platform): $file"
+                continue
+            fi
             delete_file "$file" "older than ${MAX_AGE_DAYS} days"
             continue
         fi
@@ -264,12 +301,21 @@ if [ ! -d "$BUILDS_DIR" ]; then
     exit 1
 fi
 
+if ! [[ "$MIN_KEEP_LATEST" =~ ^[0-9]+$ ]]; then
+    log_error "MIN_KEEP_LATEST 必须是非负整数: $MIN_KEEP_LATEST"
+    exit 1
+fi
+
 log_info "构建目录: $BUILDS_DIR"
 log_info "保留数量: iOS 每个分支/身份、Android 每个分支最多 $MAX_PER_BRANCH 个"
 log_info "保留天数: $MAX_AGE_DAYS"
+log_info "平台保底: iOS、Android 各保留最新 $MIN_KEEP_LATEST 个，不受保留天数影响"
 if [ "$DRY_RUN" = "true" ]; then
     log_warn "模拟运行模式 (DRY_RUN=true)"
 fi
+
+collect_latest_protected "$BUILDS_DIR/ios" '*.ipa'
+collect_latest_protected "$BUILDS_DIR/android" '*.apk'
 
 cleanup_ios_platform
 cleanup_platform "android" "*.apk"

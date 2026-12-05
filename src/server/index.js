@@ -64,6 +64,9 @@ app.use(errorHandler);
 // 创建 HTTP 服务器
 const server = http.createServer(app);
 
+// 大文件上传允许最多 30 分钟，避免默认 5 分钟接收超时。
+server.requestTimeout = 30 * 60 * 1000;
+
 // 启动服务
 server.listen(config.port, config.host, () => {
     // 写入 PID 文件
