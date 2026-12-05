@@ -26,6 +26,7 @@ function runCleanup(buildsDir, options = {}) {
             BUILDS_DIR: buildsDir,
             MAX_BUILDS: String(options.maxBuilds ?? 2),
             MAX_AGE_DAYS: String(options.maxAgeDays ?? 9999),
+            MIN_KEEP_LATEST: String(options.minKeepLatest ?? 5),
             DRY_RUN: String(options.dryRun ?? true),
             NO_COLOR: 'true',
         },
@@ -224,6 +225,49 @@ test('cleanup script deletes legacy mapping.txt in old mapping/ subdirectory', a
         // 旧 mapping.txt 应被删除
         await assert.rejects(stat(legacyMapping), /ENOENT/);
         assert.match(result.stdout, /legacy mapping/);
+    } finally {
+        await rm(buildsDir, { recursive: true, force: true });
+    }
+});
+
+test('cleanup script keeps the latest packages on each platform past max age', async () => {
+    const buildsDir = await mkdtemp(join(tmpdir(), 'artifact-cleanup-'));
+
+    try {
+        const ios = [];
+        const android = [];
+        for (let offset = 0; offset < 6; offset += 1) {
+            const build = 100 + offset;
+            const day = String(offset + 1).padStart(2, '0');
+            ios.push(await createBuildFile(
+                buildsDir,
+                `ios/dev/pre/1.2.0/IMWE-1.2.0(${build}).ipa`,
+                `2020-01-${day}T00:00:00Z`
+            ));
+            android.push(await createBuildFile(
+                buildsDir,
+                `android/test/1.2.0.${build}/IMWE_v1.2.0.${build}_01_${day}_00_00_online-release.apk`,
+                `2019-01-${day}T00:00:00Z`
+            ));
+        }
+
+        const result = runCleanup(buildsDir, {
+            dryRun: false,
+            maxBuilds: 50,
+            maxAgeDays: 1,
+            minKeepLatest: 5,
+        });
+
+        assert.equal(result.status, 0, result.stderr || result.stdout);
+        await assert.rejects(stat(ios[0]), /ENOENT/);
+        await assert.rejects(stat(android[0]), /ENOENT/);
+        for (const kept of [...ios.slice(1), ...android.slice(1)]) {
+            assert.equal((await stat(kept)).isFile(), true, kept);
+        }
+        assert.match(result.stdout, /kept \(latest 5 on platform\).*IMWE-1\.2\.0\(105\)\.ipa/);
+        assert.match(result.stdout, /kept \(latest 5 on platform\).*IMWE_v1\.2\.0\.105_.*\.apk/);
+        assert.match(result.stdout, /deleted \(older than 1 days\).*IMWE-1\.2\.0\(100\)\.ipa/);
+        assert.match(result.stdout, /deleted \(older than 1 days\).*IMWE_v1\.2\.0\.100_.*\.apk/);
     } finally {
         await rm(buildsDir, { recursive: true, force: true });
     }
