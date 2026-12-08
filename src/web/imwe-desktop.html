@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IMWE Desktop · 构建中心</title>
+    <link rel="stylesheet" href="/styles.css">
+    <link rel="stylesheet" href="/desktop.css">
+    <script src="/desktop.js" defer></script>
+</head>
+
+<body class="desktop-page">
+    <header class="header">
+        <div class="header-content">
+            <div class="app-info">
+                <span class="app-icon" aria-hidden="true">💻</span>
+                <h1 class="app-name">IMWE Desktop</h1>
+            </div>
+            <div class="header-actions">
+                <a class="desktop-back-link" href="/">返回构建中心</a>
+                <button id="theme-toggle" class="theme-btn" type="button" title="切换主题" aria-label="切换主题">
+                    <span class="theme-icon">🌙</span>
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <main class="main desktop-main">
+        <div class="desktop-intro">
+            <h2>桌面客户端下载</h2>
+            <p>选择操作系统和环境，下载对应架构的安装包。</p>
+        </div>
+
+        <div id="desktop-loading" class="desktop-message" role="status">正在加载版本...</div>
+        <div id="desktop-load-error" class="desktop-alert" role="alert" hidden>
+            <span id="desktop-load-error-text"></span>
+            <button id="desktop-retry" class="desktop-text-button" type="button">重新加载</button>
+        </div>
+
+        <!-- Windows / macOS 与环境分别展示，避免下载时混淆身份 -->
+        <section id="desktop-latest" class="desktop-latest" aria-label="最新桌面版本" hidden></section>
+
+        <section id="desktop-history" class="card" hidden>
+            <div class="card-header desktop-section-header">
+                <h2 class="card-title">所有版本</h2>
+                <span id="desktop-build-count" class="desktop-muted"></span>
+            </div>
+            <div class="desktop-filters" aria-label="版本筛选">
+                <label>系统
+                    <select id="desktop-platform-filter">
+                        <option value="">全部系统</option>
+                        <option value="windows">Windows</option>
+                        <option value="macos">macOS</option>
+                    </select>
+                </label>
+                <label>环境
+                    <select id="desktop-env-filter">
+                        <option value="">全部环境</option>
+                        <option value="pre">预演环境 · pre</option>
+                        <option value="production">生产环境 · production</option>
+                    </select>
+                </label>
+                <label>架构
+                    <select id="desktop-arch-filter">
+                        <option value="">全部架构</option>
+                        <option value="x64">x64 / Intel</option>
+                        <option value="arm64">ARM64 / Apple Silicon</option>
+                        <option value="universal">Universal</option>
+                    </select>
+                </label>
+                <label>分支
+                    <select id="desktop-branch-filter"><option value="">全部分支</option></select>
+                </label>
+            </div>
+            <div id="desktop-history-list" class="desktop-history-list"></div>
+            <p id="desktop-history-empty" class="desktop-message" hidden>暂无符合条件的安装包</p>
+        </section>
+
+        <section class="card desktop-upload-card">
+            <details id="desktop-upload-details">
+                <summary>上传安装包</summary>
+                <p class="desktop-upload-hint">上传在本地 Windows 或 Mac 电脑上打包完成的安装包。</p>
+                <p id="desktop-upload-disabled" class="desktop-alert" hidden>服务端尚未配置上传 Token，请联系管理员。</p>
+                <form id="desktop-upload-form">
+                    <fieldset id="desktop-upload-fields" disabled>
+                        <div class="desktop-form-grid">
+                            <label for="upload-platform">系统
+                                <select id="upload-platform" name="platform" required>
+                                    <option value="windows">Windows</option>
+                                    <option value="macos">macOS</option>
+                                </select>
+                            </label>
+                            <label for="upload-env">环境
+                                <select id="upload-env" name="env" required>
+                                    <option value="">请选择环境</option>
+                                    <option value="pre">预演环境 · pre</option>
+                                    <option value="production">生产环境 · production</option>
+                                </select>
+                            </label>
+                            <label for="upload-arch">架构
+                                <select id="upload-arch" name="arch" required>
+                                    <option value="x64">x64</option>
+                                    <option value="arm64">ARM64</option>
+                                </select>
+                            </label>
+                            <label for="upload-branch">分支
+                                <input id="upload-branch" name="branch" type="text" placeholder="可选，默认为 local" maxlength="200">
+                            </label>
+                            <label for="upload-version">版本号
+                                <input id="upload-version" name="version" type="text" placeholder="例如 1.2.0" required maxlength="100">
+                            </label>
+                            <label for="upload-build">构建号
+                                <input id="upload-build" name="build" type="text" placeholder="可选，例如 100" maxlength="100">
+                            </label>
+                            <label for="upload-token">上传 Token
+                                <input id="upload-token" name="token" type="password" autocomplete="off" spellcheck="false" required placeholder="输入上传 Token">
+                            </label>
+                        </div>
+                        <label class="desktop-file-field" for="upload-file">安装包
+                            <input id="upload-file" name="file" type="file" accept=".exe,.msi,.zip" required>
+                        </label>
+                        <p id="desktop-file-hint" class="desktop-muted">Windows 支持 .exe、.msi、.zip</p>
+                        <button id="desktop-upload-submit" class="btn btn-primary" type="submit">上传安装包</button>
+                    </fieldset>
+                    <div id="desktop-upload-progress-wrap" class="desktop-upload-progress" hidden>
+                        <progress id="desktop-upload-progress" max="100" value="0" aria-label="上传进度"></progress>
+                        <span id="desktop-upload-progress-text" role="status">正在上传...</span>
+                    </div>
+                    <p id="desktop-upload-status" class="desktop-upload-status" role="status" hidden></p>
+                </form>
+            </details>
+        </section>
+    </main>
+</body>
+
+</html>

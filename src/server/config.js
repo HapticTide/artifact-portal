@@ -101,6 +101,9 @@ export const config = {
     uploadToken: process.env.UPLOAD_TOKEN || '',
     uploadMaxBytes: parseInt(process.env.UPLOAD_MAX_BYTES) || 2 * 1024 * 1024 * 1024,
 
+    // IMWE Desktop 独立鉴权；未单独配置时兼容现有上传 Token，不改变移动端鉴权。
+    desktopUploadToken: process.env.DESKTOP_UPLOAD_TOKEN || process.env.UPLOAD_TOKEN || '',
+
     // iOS 配置（仅作为 fallback，优先从 IPA 文件名解析）
     iosBundleId: process.env.IOS_BUNDLE_ID || 'com.example.app',
     iosDisplayName: process.env.IOS_DISPLAY_NAME || 'MyApp',

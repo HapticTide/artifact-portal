@@ -1,0 +1,310 @@
+/**
+ * IMWE Desktop 独立分发页，复用构建中心的主题与基础样式。
+ */
+
+.desktop-page [hidden] {
+    display: none !important;
+}
+
+.desktop-page .header-content,
+.desktop-main {
+    max-width: 1080px;
+}
+
+.desktop-back-link {
+    color: var(--title);
+    font-size: 13px;
+    text-decoration: none;
+}
+
+.desktop-back-link:hover {
+    text-decoration: underline;
+}
+
+.desktop-intro {
+    margin-bottom: var(--spacing-lg);
+}
+
+.desktop-intro h2 {
+    font-size: 24px;
+    margin-bottom: var(--spacing-xs);
+}
+
+.desktop-intro p,
+.desktop-muted,
+.desktop-upload-hint {
+    color: var(--subtitle);
+    font-size: 13px;
+}
+
+.desktop-latest {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-lg);
+    margin-bottom: var(--spacing-lg);
+}
+
+.desktop-latest .card {
+    margin-bottom: 0;
+    min-width: 0;
+}
+
+.desktop-page .env-badge {
+    font-size: 11px;
+    text-transform: none;
+    padding: 3px 7px;
+}
+
+.desktop-package + .desktop-package {
+    margin-top: var(--spacing-md);
+    padding-top: var(--spacing-md);
+    border-top: 1px solid var(--border);
+}
+
+.desktop-package-heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--spacing-sm);
+    margin-bottom: var(--spacing-xs);
+}
+
+.desktop-package-version {
+    font-size: 17px;
+    font-weight: 600;
+    overflow-wrap: anywhere;
+}
+
+.desktop-package-arch {
+    color: var(--subtitle);
+    font-size: 12px;
+    flex-shrink: 0;
+}
+
+.desktop-package-meta {
+    color: var(--subtitle);
+    font-size: 12px;
+    overflow-wrap: anywhere;
+}
+
+.desktop-package-filename {
+    color: var(--subtitle);
+    font-size: 12px;
+    margin: var(--spacing-xs) 0 var(--spacing-sm);
+    overflow-wrap: anywhere;
+}
+
+.desktop-package .btn {
+    font-size: 14px;
+    padding: 10px var(--spacing-md);
+}
+
+.desktop-message {
+    color: var(--subtitle);
+    text-align: center;
+    padding: var(--spacing-lg) var(--spacing-sm);
+    font-size: 14px;
+}
+
+.desktop-alert {
+    padding: 12px var(--spacing-md);
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-left: 3px solid #d97706;
+    border-radius: var(--radius-sm);
+    font-size: 13px;
+    margin-bottom: var(--spacing-md);
+}
+
+.desktop-text-button {
+    border: 0;
+    background: none;
+    color: var(--title);
+    text-decoration: underline;
+    cursor: pointer;
+    margin-left: var(--spacing-sm);
+    font-size: inherit;
+}
+
+.desktop-filters,
+.desktop-form-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: var(--spacing-md);
+    margin-bottom: var(--spacing-md);
+}
+
+.desktop-filters {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.desktop-page label {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--subtitle);
+    font-size: 13px;
+    min-width: 0;
+}
+
+.desktop-page input,
+.desktop-page select {
+    width: 100%;
+    min-width: 0;
+    padding: 10px;
+    background: var(--bg);
+    color: var(--title);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    font: inherit;
+    font-size: 14px;
+}
+
+.desktop-page input:focus-visible,
+.desktop-page select:focus-visible,
+.desktop-page button:focus-visible,
+.desktop-page a:focus-visible,
+.desktop-page summary:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+}
+
+.desktop-history-item {
+    display: flex;
+    align-items: center;
+    gap: var(--spacing-md);
+    border-top: 1px solid var(--border);
+    padding: var(--spacing-md) 0;
+}
+
+.desktop-history-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.desktop-history-title {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: var(--spacing-sm);
+    font-size: 14px;
+    margin-bottom: 4px;
+    overflow-wrap: anywhere;
+}
+
+.desktop-history-item .btn {
+    flex-shrink: 0;
+    width: auto;
+    font-size: 13px;
+    padding: 8px 14px;
+}
+
+.desktop-upload-card summary {
+    cursor: pointer;
+    font-size: 18px;
+    font-weight: 600;
+}
+
+.desktop-upload-hint {
+    margin: var(--spacing-md) 0;
+}
+
+.desktop-upload-card fieldset {
+    border: 0;
+    min-width: 0;
+}
+
+.desktop-upload-card fieldset:disabled {
+    opacity: 0.55;
+}
+
+.desktop-file-field {
+    margin-bottom: var(--spacing-sm);
+}
+
+.desktop-upload-card .desktop-muted {
+    margin-bottom: var(--spacing-md);
+}
+
+.desktop-upload-card .btn {
+    width: auto;
+    padding: 11px 24px;
+    font-size: 14px;
+}
+
+.desktop-upload-progress {
+    margin-top: var(--spacing-md);
+    font-size: 13px;
+}
+
+.desktop-upload-progress progress {
+    width: 100%;
+    height: 10px;
+    accent-color: #16a34a;
+}
+
+.desktop-upload-progress span {
+    display: block;
+    margin-top: 4px;
+    color: var(--subtitle);
+}
+
+.desktop-upload-status {
+    margin-top: var(--spacing-md);
+    font-size: 13px;
+    overflow-wrap: anywhere;
+}
+
+.desktop-upload-status[data-status="error"] {
+    color: #dc2626;
+}
+
+.desktop-upload-status[data-status="success"] {
+    color: #16a34a;
+}
+
+@media (max-width: 640px) {
+    .desktop-page .header-content {
+        padding: 12px var(--spacing-md);
+        gap: var(--spacing-sm);
+    }
+
+    .desktop-page .app-name {
+        font-size: 17px;
+    }
+
+    .desktop-page .app-icon {
+        display: none;
+    }
+
+    .desktop-page .header-actions {
+        gap: var(--spacing-sm);
+    }
+
+    .desktop-main {
+        padding: var(--spacing-md);
+    }
+
+    .desktop-latest,
+    .desktop-form-grid {
+        grid-template-columns: 1fr;
+        gap: var(--spacing-md);
+    }
+
+    .desktop-filters {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .desktop-page .card {
+        padding: var(--spacing-md);
+    }
+
+    .desktop-section-header {
+        gap: var(--spacing-sm);
+        align-items: baseline;
+    }
+
+    .desktop-history-item {
+        align-items: flex-start;
+    }
+}

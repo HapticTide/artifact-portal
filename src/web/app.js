@@ -251,7 +251,7 @@ class ArtifactPortal {
         this.els.themeToggle.addEventListener('click', () => this.toggleTheme());
 
         this.els.desktopEntryBtn?.addEventListener('click', () => {
-            window.open("http://172.16.41.142:3000/");
+            window.location.href = '/imwe-desktop';
         });
 
         // E2EE Lab 桌面工具 入口弹窗

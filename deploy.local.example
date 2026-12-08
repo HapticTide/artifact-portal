@@ -23,6 +23,10 @@ HOST="0.0.0.0"                          # 监听地址
 # 公网访问地址
 PUBLIC_BASE_URL="http://192.168.1.100:8088"
 
+# IMWE Desktop 独立上传凭据（对应本地流水线 IMWE_UPLOAD_PASSWORD）
+# DESKTOP_UPLOAD_TOKEN="change-me"
+# UPLOAD_MAX_BYTES=2147483648
+
 # iOS plist 代理配置（推荐）
 # =====================================
 # 由于 iOS OTA 安装需要受信任的 HTTPS 证书来下载 manifest.plist，

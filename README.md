@@ -78,6 +78,7 @@ artifact-portal/
 | `IOS_PLIST_LOGO` | - | iOS 安装时显示的图标 URL（用于 plist 代理） |
 | `IOS_DISPLAY_NAME` | - | iOS 应用显示名称（fallback，优先从 Info.plist 解析） |
 | `UPLOAD_TOKEN` | - | 上传接口鉴权 Token，未配置时禁用上传 |
+| `DESKTOP_UPLOAD_TOKEN` | - | IMWE Desktop 独立上传 Token；未单独配置时兼容 `UPLOAD_TOKEN`，不影响移动端鉴权 |
 | `UPLOAD_MAX_BYTES` | `2147483648` | 上传文件大小限制，默认 2GB |
 | `MAX_BUILDS` | `50` | 保留的最大构建数 |
 | `MAX_AGE_DAYS` | `30` | 保留的最大天数 |
@@ -88,6 +89,10 @@ artifact-portal/
 | 端点 | 说明 |
 |------|------|
 | `GET /` | 主页面 |
+| `GET /imwe-desktop` | IMWE Desktop 下载与本地产物上传页面 |
+| `GET /api/desktop/builds` | 桌面安装包列表，支持 `platform=windows\|macos`、`env=pre\|production` 筛选 |
+| `POST /api/upload/desktop` | 上传本地打包的 Windows / macOS 安装包 |
+| `POST /api/upload` | 兼容 Qt 本地流水线上传协议（`fileName`、`env=prod`、`X-Upload-Password`） |
 | `GET /latest` | 跳转到最新构建 |
 | `GET /latest?platform=ios&env=pre` | 跳转到指定身份的最新 iOS 构建（缺省 production） |
 | `GET /latest?branch=main` | 跳转到指定分支的最新构建 |
@@ -150,6 +155,75 @@ curl -X POST \
 `android/<branch>/<version>.<build>/<APK 文件名去掉 .apk>.mapping.zip`，与对应 APK 放在同一目录下。
 由于扩展名唯一，重复上传同一 APK 的 mapping 会覆盖旧文件。
 上传后该构建在页面上会在「下载 APK」下方出现「下载 mapping」小按钮。
+
+### IMWE Desktop 本地打包与上传
+
+点击顶部 **IMWE Desktop** 进入独立页面，Windows / macOS 的 **预演环境（pre）** 与
+**生产环境（production）** 分别显示最新安装包，可按系统、环境筛选历史版本。
+支持 Windows `.zip` / `.exe` / `.msi`，macOS `.dmg` / `.pkg` / `.zip`，并区分 x64 / arm64 / macOS universal。
+页面只负责上传和下载，在本地 Windows / macOS 完成打包后使用，不在门户运行打包任务。
+页面上传 Token 仅用于本次请求，不保存到浏览器存储，也不会通过 API 下发。
+
+门户服务端在私密 `.env` 配置 `DESKTOP_UPLOAD_TOKEN`。通过 `deploy.sh` 部署时，在私密
+`deploy.local` 配置同名变量；不要将真实凭据写入示例文件或提交到 Git。
+该变量不改变 iOS / Android 原有的 `UPLOAD_TOKEN` 配置。
+部署脚本会完整保留远端已有 `.env`；仅在显式设置 `DESKTOP_UPLOAD_TOKEN` 时原子更新该键，
+不会覆盖移动端 Token、iOS 代理或已有静态分发配置。首次部署才生成 `.env`，并读取
+`UPLOAD_TOKEN` / `DESKTOP_UPLOAD_TOKEN` 初始化上传鉴权；新建或更新后的文件权限为 `600`。
+
+`imwe-qt-desktop` 的 `tools/build-pipeline`（Windows）和 `tools/build-pipeline-macos`（macOS）
+已在本地打包完成后自动上传，失败后可使用原有的“仅重新上传”。
+
+两套本地流水线也支持共用私密配置：将桌面仓库的
+`scripts/local-build-upload.example.json` 复制为 `scripts/local-build-upload.json`，
+填写 `IMWE_UPLOAD_URL`（当前门户的实际地址）和 `IMWE_UPLOAD_PASSWORD`（门户的 `DESKTOP_UPLOAD_TOKEN`），
+然后重启本地流水线。真实配置已被桌面仓库忽略，不会提交 Git，也不会复制到打包 worktree。
+进程环境变量优先于该文件；也可使用以下临时环境变量方式：
+
+```bash
+# macOS：替换为当前构建中心的真实访问地址
+export IMWE_UPLOAD_URL="http://<portal-host>:8088"
+read -rs IMWE_UPLOAD_PASSWORD
+export IMWE_UPLOAD_PASSWORD
+# 然后从同一终端启动 tools/build-pipeline-macos/start.command
+```
+
+```powershell
+# Windows PowerShell：同一终端中设置后启动 tools/build-pipeline/start.bat
+$env:IMWE_UPLOAD_URL = "http://<portal-host>:8088"
+$credential = Get-Credential -UserName upload -Message '输入门户的 DESKTOP_UPLOAD_TOKEN'
+$env:IMWE_UPLOAD_PASSWORD = $credential.GetNetworkCredential().Password
+```
+
+本地流水线保持原来的二进制上传协议：
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Content-Type: application/octet-stream" \
+  -H "X-Upload-Password: $IMWE_UPLOAD_PASSWORD" \
+  --data-binary "@/path/to/IMWE-1.0.0-100-prod-windows-x64.zip" \
+  "$IMWE_UPLOAD_URL/api/upload?platform=windows&env=prod&fileName=IMWE-1.0.0-100-prod-windows-x64.zip"
+```
+
+兼容 `IMWE-<version>-<build>-<pre|prod>-<windows|macos>-<arch>.<ext>` 命名，自动读取版本和架构。
+`env` 必填，`prod` 统一归一为 `production`；参数与已知文件名的环境、平台等不一致时拒绝上传，避免误投。
+上传成功返回 `{ success: true, downloadUrl, data: { ... } }`，供现有流水线日志使用。
+
+新接口也可接收自定义文件名，需显式提供版本、架构、环境：
+
+```bash
+curl --fail-with-body -X POST \
+  -H "Content-Type: application/octet-stream" \
+  -H "Authorization: Bearer $DESKTOP_UPLOAD_TOKEN" \
+  --data-binary "@/path/to/IMWE.dmg" \
+  "http://<portal-host>:8088/api/upload/desktop?platform=macos&env=pre&arch=arm64&branch=dev&version=1.0.0&filename=IMWE.dmg"
+```
+
+安装包存储在 `BUILDS_DIR/imwe-desktop/<platform>/<env>/<arch>/<branch>/<version>/<filename>`，
+未提供分支时使用 `local`。自定义文件名可另传数字 `build` 构建号，版本目录使用 `<version>.<build>`，
+保留同一版本的不同构建。同一文件可重传覆盖，上传过程中保留旧文件直至新文件接收完成。
+下载路径为 `/download/imwe-desktop/...`，支持断点续传。桌面端不使用移动端 SQLite、扫描缓存或清理逻辑；
+已有 E2EE Lab `/desktop` 与 `/updater` 静态分发也保持原状。
 
 ## 📱 iOS 安装说明
 

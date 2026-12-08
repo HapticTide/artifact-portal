@@ -42,6 +42,11 @@ if (config.desktopDir) {
 // API 路由
 app.use(routes);
 
+// IMWE Desktop 独立页面；/desktop 仍供 E2EE Lab 静态安装包使用。
+app.get('/imwe-desktop', (req, res) => {
+    res.sendFile(join(__dirname, '../web/imwe-desktop.html'));
+});
+
 // 前端路由 fallback（SPA）
 app.get('*', (req, res) => {
     // 非 API / 下载 / 二维码 / updater / desktop 静态请求都返回 index.html；其余未命中返回 404
