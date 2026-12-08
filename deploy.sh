@@ -291,8 +291,49 @@ configure_remote() {
     
     log_step "配置远程环境"
     
-    # 创建 .env 文件
-    log_info "生成 .env 配置..."
+    # 已部署的 .env 保留移动端凭据和其它独立分发配置；只允许显式更新桌面 Token。
+    log_info "检查并保留远程 .env 配置..."
+
+    if [[ "${DESKTOP_UPLOAD_TOKEN:-}" == *$'\n'* || "${DESKTOP_UPLOAD_TOKEN:-}" == *$'\r'* ]]; then
+        log_error "DESKTOP_UPLOAD_TOKEN 必须是单行值"
+        return 1
+    fi
+
+    local desktop_token_line="DESKTOP_UPLOAD_TOKEN=${DESKTOP_UPLOAD_TOKEN:-}"
+    local remote_script='
+set -e
+env_path="$1/.env"
+desktop_token_set="$2"
+IFS= read -r desktop_token_line
+if [ -f "$env_path" ] && [ "$desktop_token_set" != "x" ]; then
+    cat > /dev/null
+    exit 0
+fi
+umask 077
+temp_path=$(mktemp "$env_path.tmp.XXXXXX")
+trap '\''rm -f "$temp_path"'\'' EXIT
+if [ -f "$env_path" ]; then
+    export ARTIFACT_DESKTOP_TOKEN_LINE="$desktop_token_line"
+    awk '\''
+        /^[[:space:]]*(export[[:space:]]+)?DESKTOP_UPLOAD_TOKEN[[:space:]]*=/ {
+            if (!updated++) print ENVIRON["ARTIFACT_DESKTOP_TOKEN_LINE"]
+            next
+        }
+        { print }
+        END { if (!updated) print ENVIRON["ARTIFACT_DESKTOP_TOKEN_LINE"] }
+    '\'' "$env_path" > "$temp_path"
+else
+    cat > "$temp_path"
+fi
+chmod 600 "$temp_path"
+mv -f "$temp_path" "$env_path"
+trap - EXIT
+'
+    # SSH 命令只携带目录与更新标志；凭据作为标准输入传输，不拼进远程 Shell 命令。
+    local quoted_script
+    quoted_script="$(printf '%s' "$remote_script" | sed "s/'/'\\\\''/g")"
+    local quoted_dir
+    quoted_dir="$(printf '%s' "$remote_dir" | sed "s/'/'\\\\''/g")"
     
     local deploy_port="${PORT:-8088}"
     local deploy_host="${HOST:-0.0.0.0}"
@@ -312,7 +353,8 @@ configure_remote() {
         fi
     fi
     
-    ssh "$target" "cat > '$remote_dir/.env'" << EOF
+    ssh "$target" "bash -c '$quoted_script' -- '$quoted_dir' '${DESKTOP_UPLOAD_TOKEN+x}'" << EOF
+$desktop_token_line
 # =====================================
 # Artifact Portal 部署配置
 # 自动生成于: $(date '+%Y-%m-%d %H:%M:%S')
@@ -329,6 +371,11 @@ PUBLIC_BASE_URL=$deploy_public_url
 # 构建产物目录（指向 Fastlane 输出路径）
 BUILDS_DIR=$deploy_builds_dir
 
+# 上传鉴权（首次部署时初始化；后续部署保留现有配置）
+UPLOAD_TOKEN=${UPLOAD_TOKEN:-}
+$desktop_token_line
+UPLOAD_MAX_BYTES=${UPLOAD_MAX_BYTES:-2147483648}
+
 MAX_BUILDS=$deploy_max_builds
 MAX_AGE_DAYS=$deploy_max_age
 DISK_THRESHOLD_GB=$deploy_disk_threshold
@@ -339,7 +386,7 @@ IOS_PLIST_LOGO=${IOS_PLIST_LOGO:-}
 IOS_DISPLAY_NAME=${IOS_DISPLAY_NAME:-}
 EOF
     
-    log_success ".env 配置已生成"
+    log_success ".env 配置已保留或初始化"
     
     # 不再创建 builds 目录，使用已有的 Fastlane 输出目录
     log_info "构建产物目录: $deploy_builds_dir"

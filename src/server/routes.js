@@ -24,9 +24,13 @@ import {
     validateIosUploadFile,
 } from './upload.js';
 import { apkFilenameHasVersionBuild } from './androidMapping.js';
+import desktopRoutes from './desktopRoutes.js';
 
 
 const router = Router();
+
+// 桌面端独立路由优先匹配，避免改动现有移动端上传及下载规则。
+router.use(desktopRoutes);
 
 function isUploadAuthorized(req) {
     if (!config.uploadToken) {
